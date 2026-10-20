@@ -20,9 +20,7 @@ func validateDepositMonthFile(
 ) error {
 	file, err := header.Open()
 	if err != nil {
-		return fmt.Errorf(
-			"не удалось открыть файл",
-		)
+		return fmt.Errorf("не удалось открыть файл")
 	}
 	defer file.Close()
 
@@ -30,18 +28,14 @@ func validateDepositMonthFile(
 
 	n, err := file.Read(buffer)
 	if err != nil && err != io.EOF {
-		return fmt.Errorf(
-			"не удалось прочитать файл",
-		)
+		return fmt.Errorf("не удалось прочитать файл")
 	}
 
 	if n == 0 {
 		return fmt.Errorf("файл пустой")
 	}
 
-	contentType := http.DetectContentType(
-		buffer[:n],
-	)
+	contentType := http.DetectContentType(buffer[:n])
 
 	if kind == "image" {
 		allowed := map[string]bool{
@@ -153,40 +147,48 @@ func (h *Handler) GetDepositMonthsAPI(
 func (h *Handler) GetDepositMonthFeedAPI(
 	ctx *gin.Context,
 ) {
-	depositMonthID := 0
-
-	if value := ctx.Query("id"); value != "" {
-		parsed, err := strconv.Atoi(value)
-
-		if err != nil || parsed <= 0 {
-			ctx.JSON(
-				http.StatusBadRequest,
-				gin.H{
-					"error": "некорректный id",
-				},
-			)
-			return
-		}
-
-		depositMonthID = parsed
+	idValue, ok := ctx.GetQuery("id")
+	if !ok {
+		ctx.JSON(
+			http.StatusBadRequest,
+			gin.H{
+				"error": "параметр id обязателен",
+			},
+		)
+		return
 	}
 
-	next := false
+	depositMonthID, err := strconv.Atoi(idValue)
+	if err != nil || depositMonthID <= 0 {
+		ctx.JSON(
+			http.StatusBadRequest,
+			gin.H{
+				"error": "некорректный id",
+			},
+		)
+		return
+	}
 
-	if value := ctx.Query("next"); value != "" {
-		parsed, err := strconv.ParseBool(value)
+	nextValue, ok := ctx.GetQuery("next")
+	if !ok {
+		ctx.JSON(
+			http.StatusBadRequest,
+			gin.H{
+				"error": "параметр next обязателен",
+			},
+		)
+		return
+	}
 
-		if err != nil {
-			ctx.JSON(
-				http.StatusBadRequest,
-				gin.H{
-					"error": "next должен быть true или false",
-				},
-			)
-			return
-		}
-
-		next = parsed
+	next, err := strconv.ParseBool(nextValue)
+	if err != nil {
+		ctx.JSON(
+			http.StatusBadRequest,
+			gin.H{
+				"error": "next должен быть true или false",
+			},
+		)
+		return
 	}
 
 	depositMonth, err :=

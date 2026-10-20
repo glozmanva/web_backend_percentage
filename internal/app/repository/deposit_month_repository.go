@@ -253,8 +253,6 @@ func (r *Repository) PublishDraft(
 }
 
 // Старый метод ЛР2.
-// Новый REST API ЛР3 для удаления использует GORM
-// в DeleteDepositMonthAPI.
 func (r *Repository) DeleteDepositMonthSQL(
 	depositMonthID int,
 ) error {
@@ -413,14 +411,16 @@ func (r *Repository) GetFeedDepositMonthAPI(
 ) (ds.DepositMonthSerializer, error) {
 	var depositMonth ds.DepositMonth
 
-	if next && depositMonthID > 0 {
+	if next {
 		err := r.db.
 			Where(
 				"status = ? AND id > ?",
 				ds.DepositMonthStatusPublished,
 				depositMonthID,
 			).
-			Order("id ASC").
+			Order(
+				"id ASC",
+			).
 			First(
 				&depositMonth,
 			).Error
@@ -434,7 +434,9 @@ func (r *Repository) GetFeedDepositMonthAPI(
 					"status = ?",
 					ds.DepositMonthStatusPublished,
 				).
-				Order("id ASC").
+				Order(
+					"id ASC",
+				).
 				First(
 					&depositMonth,
 				).Error
@@ -451,34 +453,12 @@ func (r *Repository) GetFeedDepositMonthAPI(
 		)
 	}
 
-	if depositMonthID > 0 {
-		err := r.db.
-			Where(
-				"id = ? AND status = ?",
-				depositMonthID,
-				ds.DepositMonthStatusPublished,
-			).
-			First(
-				&depositMonth,
-			).Error
-
-		if err != nil {
-			return ds.DepositMonthSerializer{},
-				err
-		}
-
-		return r.serializeDepositMonth(
-			depositMonth,
-			currentUserID,
-		)
-	}
-
 	err := r.db.
 		Where(
-			"status = ?",
+			"id = ? AND status = ?",
+			depositMonthID,
 			ds.DepositMonthStatusPublished,
 		).
-		Order("id ASC").
 		First(
 			&depositMonth,
 		).Error
