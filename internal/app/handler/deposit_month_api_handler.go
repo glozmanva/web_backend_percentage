@@ -8,8 +8,6 @@ import (
 	"net/http"
 	"strconv"
 
-	"deposit_month/internal/app/currentuser"
-
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 )
@@ -69,6 +67,17 @@ func validateDepositMonthFile(
 	return nil
 }
 
+// @Summary Список опубликованных расчётных месяцев
+// @Description Фильтрация включительно по числу дней; min_days_count не должен превышать max_days_count. Чтение публичное; при наличии Bearer JWT персональные поля относятся к вошедшему пользователю, иначе равны 0.
+// @Tags deposit-months
+// @Produce json
+// @Param min_days_count query int false "Минимальное число дней" minimum(28) maximum(31) default(28)
+// @Param max_days_count query int false "Максимальное число дней" minimum(28) maximum(31) default(31)
+// @Success 200 {array} dto.DepositMonthWithLikesResponse "Опубликованные записи; пустой список возвращается как []"
+// @Failure 400 {object} dto.ErrorResponse "Некорректные фильтры"
+// @Failure 500 {object} dto.ErrorResponse "Ошибка репозитория"
+// @Param Authorization header string false "Необязательный Bearer <access_token> для персональных полей"
+// @Router /deposit-months [get]
 func (h *Handler) GetDepositMonthsAPI(
 	ctx *gin.Context,
 ) {
@@ -125,7 +134,7 @@ func (h *Handler) GetDepositMonthsAPI(
 		h.Repository.GetPublishedDepositMonthsAPI(
 			minDaysCount,
 			maxDaysCount,
-			currentuser.GetCurrentUserID(),
+			currentAPIUserID(ctx),
 		)
 
 	if err != nil {
@@ -144,58 +153,45 @@ func (h *Handler) GetDepositMonthsAPI(
 	)
 }
 
+// @Summary Запись ленты
+// @Description Без id возвращается первая опубликованная запись. С id и next=false возвращается указанная запись, с next=true — следующая с переходом к первой после последней.
+// @Tags deposit-months
+// @Produce json
+// @Param id query int false "Положительный ID записи; без параметра — первая запись" minimum(1) example(1)
+// @Param next query bool false "false — текущая запись; true — следующая" default(false)
+// @Success 200 {object} dto.DepositMonthWithLikesResponse
+// @Failure 400 {object} dto.ErrorResponse "Некорректный id или next"
+// @Failure 404 {object} dto.ErrorResponse "Опубликованная запись не найдена"
+// @Failure 500 {object} dto.ErrorResponse "Ошибка репозитория"
+// @Param Authorization header string false "Необязательный Bearer <access_token> для персональных полей"
+// @Router /deposit-months/feed [get]
 func (h *Handler) GetDepositMonthFeedAPI(
 	ctx *gin.Context,
 ) {
-	idValue, ok := ctx.GetQuery("id")
-	if !ok {
-		ctx.JSON(
-			http.StatusBadRequest,
-			gin.H{
-				"error": "параметр id обязателен",
-			},
-		)
-		return
+	depositMonthID := 0
+	if idValue, present := ctx.Request.URL.Query()["id"]; present {
+		parsed, err := strconv.Atoi(idValue[0])
+		if err != nil || parsed <= 0 {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "некорректный id"})
+			return
+		}
+		depositMonthID = parsed
 	}
-
-	depositMonthID, err := strconv.Atoi(idValue)
-	if err != nil || depositMonthID <= 0 {
-		ctx.JSON(
-			http.StatusBadRequest,
-			gin.H{
-				"error": "некорректный id",
-			},
-		)
-		return
-	}
-
-	nextValue, ok := ctx.GetQuery("next")
-	if !ok {
-		ctx.JSON(
-			http.StatusBadRequest,
-			gin.H{
-				"error": "параметр next обязателен",
-			},
-		)
-		return
-	}
-
-	next, err := strconv.ParseBool(nextValue)
-	if err != nil {
-		ctx.JSON(
-			http.StatusBadRequest,
-			gin.H{
-				"error": "next должен быть true или false",
-			},
-		)
-		return
+	next := false
+	if nextValue, present := ctx.Request.URL.Query()["next"]; present {
+		parsed, err := strconv.ParseBool(nextValue[0])
+		if err != nil {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "next должен быть true или false"})
+			return
+		}
+		next = parsed
 	}
 
 	depositMonth, err :=
 		h.Repository.GetFeedDepositMonthAPI(
 			depositMonthID,
 			next,
-			currentuser.GetCurrentUserID(),
+			currentAPIUserID(ctx),
 		)
 
 	if errors.Is(
@@ -227,12 +223,24 @@ func (h *Handler) GetDepositMonthFeedAPI(
 	)
 }
 
+// @Summary Черновик текущего пользователя
+// @Description Возвращает черновик вошедшего пользователя.
+// @Tags deposit-months
+// @Produce json
+// @Success 200 {object} dto.DepositMonthResponse
+// @Failure 404 {object} dto.ErrorResponse "Черновик не найден"
+// @Failure 500 {object} dto.ErrorResponse "Ошибка репозитория"
+// @Failure 401 {object} dto.ErrorResponse "Токен отсутствует, истёк или отозван"
+// @Failure 403 {object} dto.ErrorResponse "Недостаточно прав"
+// @Failure 503 {object} dto.ErrorResponse "Redis недоступен"
+// @Security BearerAuth
+// @Router /deposit-months/draft [get]
 func (h *Handler) GetDraftDepositMonthAPI(
 	ctx *gin.Context,
 ) {
 	depositMonth, err :=
 		h.Repository.GetDraftDepositMonth(
-			currentuser.GetCurrentUserID(),
+			currentAPIUserID(ctx),
 		)
 
 	if err != nil {
@@ -261,11 +269,28 @@ func (h *Handler) GetDraftDepositMonthAPI(
 	)
 }
 
+// @Summary Создать черновик с изображением и видео
+// @Description У вошедшего пользователя может быть один черновик. Все три поля обязательны. Тип файлов проверяется по содержимому.
+// @Tags deposit-months
+// @Accept multipart/form-data
+// @Produce json
+// @Param name formData string true "Название расчётного месяца"
+// @Param image formData file true "Изображение: JPEG, PNG, GIF или WebP"
+// @Param video formData file true "Видео: MP4, WebM или QuickTime"
+// @Success 201 {object} dto.DepositMonthResponse "Созданный черновик с URL файлов в MinIO"
+// @Failure 400 {object} dto.ErrorResponse "Некорректная форма, отсутствующее поле или неподдерживаемый файл"
+// @Failure 409 {object} dto.ErrorResponse "У пользователя уже есть черновик"
+// @Failure 500 {object} dto.ErrorResponse "Ошибка PostgreSQL или MinIO"
+// @Failure 401 {object} dto.ErrorResponse "Токен отсутствует, истёк или отозван"
+// @Failure 403 {object} dto.ErrorResponse "Недостаточно прав"
+// @Failure 503 {object} dto.ErrorResponse "Redis недоступен"
+// @Security BearerAuth
+// @Router /deposit-months [post]
 func (h *Handler) CreateDepositMonthAPI(
 	ctx *gin.Context,
 ) {
 	currentUserID :=
-		currentuser.GetCurrentUserID()
+		currentAPIUserID(ctx)
 
 	existingDraft, err :=
 		h.Repository.GetDraftDepositMonth(
@@ -449,6 +474,21 @@ func (h *Handler) CreateDepositMonthAPI(
 	)
 }
 
+// @Summary Заполнить и опубликовать черновик
+// @Description Публикует черновик вошедшего пользователя и заполняет formed_at.
+// @Tags deposit-months
+// @Accept json
+// @Produce json
+// @Param request body dto.PublishDepositMonthRequest true "Поля для публикации"
+// @Success 200 {object} dto.DepositMonthResponse
+// @Failure 400 {object} dto.ErrorResponse "Некорректный JSON или значения полей"
+// @Failure 404 {object} dto.ErrorResponse "Черновик не найден"
+// @Failure 500 {object} dto.ErrorResponse "Ошибка репозитория"
+// @Failure 401 {object} dto.ErrorResponse "Токен отсутствует, истёк или отозван"
+// @Failure 403 {object} dto.ErrorResponse "Недостаточно прав"
+// @Failure 503 {object} dto.ErrorResponse "Redis недоступен"
+// @Security BearerAuth
+// @Router /deposit-months/draft [put]
 func (h *Handler) PublishDepositMonthAPI(
 	ctx *gin.Context,
 ) {
@@ -503,7 +543,7 @@ func (h *Handler) PublishDepositMonthAPI(
 	}
 
 	currentUserID :=
-		currentuser.GetCurrentUserID()
+		currentAPIUserID(ctx)
 
 	draft, err :=
 		h.Repository.GetDraftDepositMonth(
@@ -584,6 +624,20 @@ func (h *Handler) PublishDepositMonthAPI(
 	)
 }
 
+// @Summary Логически удалить свой черновик или опубликованную запись
+// @Description Устанавливает status=deleted для записи вошедшего пользователя.
+// @Tags deposit-months
+// @Produce json
+// @Param id path int true "Положительный ID записи" minimum(1)
+// @Success 200 {object} dto.DeleteDepositMonthResponse
+// @Failure 400 {object} dto.ErrorResponse "Некорректный id"
+// @Failure 404 {object} dto.ErrorResponse "Запись не найдена, уже удалена или принадлежит другому пользователю"
+// @Failure 500 {object} dto.ErrorResponse "Ошибка репозитория"
+// @Failure 401 {object} dto.ErrorResponse "Токен отсутствует, истёк или отозван"
+// @Failure 403 {object} dto.ErrorResponse "Недостаточно прав"
+// @Failure 503 {object} dto.ErrorResponse "Redis недоступен"
+// @Security BearerAuth
+// @Router /deposit-months/{id} [delete]
 func (h *Handler) DeleteDepositMonthAPI(
 	ctx *gin.Context,
 ) {
@@ -603,7 +657,7 @@ func (h *Handler) DeleteDepositMonthAPI(
 
 	err = h.Repository.DeleteDepositMonthAPI(
 		id,
-		currentuser.GetCurrentUserID(),
+		currentAPIUserID(ctx),
 	)
 
 	if errors.Is(
@@ -638,6 +692,22 @@ func (h *Handler) DeleteDepositMonthAPI(
 	)
 }
 
+// @Summary Установить или снять лайк
+// @Description liked=1 устанавливает лайк вошедшего пользователя, liked=0 снимает. Повторная установка не создаёт дубликат.
+// @Tags deposit-months
+// @Accept json
+// @Produce json
+// @Param id path int true "Положительный ID опубликованной записи" minimum(1)
+// @Param request body dto.LikeRequest true "Состояние лайка"
+// @Success 200 {object} dto.LikeResponse
+// @Failure 400 {object} dto.ErrorResponse "Некорректный id, JSON или liked (только 0/1)"
+// @Failure 404 {object} dto.ErrorResponse "Опубликованная запись не найдена"
+// @Failure 500 {object} dto.ErrorResponse "Ошибка репозитория"
+// @Failure 401 {object} dto.ErrorResponse "Токен отсутствует, истёк или отозван"
+// @Failure 403 {object} dto.ErrorResponse "Недостаточно прав"
+// @Failure 503 {object} dto.ErrorResponse "Redis недоступен"
+// @Security BearerAuth
+// @Router /deposit-months/{id}/like [post]
 func (h *Handler) SetDepositMonthLikeAPI(
 	ctx *gin.Context,
 ) {
@@ -681,7 +751,7 @@ func (h *Handler) SetDepositMonthLikeAPI(
 	}
 
 	currentUserID :=
-		currentuser.GetCurrentUserID()
+		currentAPIUserID(ctx)
 
 	err = h.Repository.SetDepositMonthLike(
 		id,

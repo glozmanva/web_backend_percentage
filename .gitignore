@@ -1,2 +1,4 @@
 .idea/
 .env
+.lab4-backups/
+*.exe

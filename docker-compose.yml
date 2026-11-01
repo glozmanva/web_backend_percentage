@@ -1,4 +1,21 @@
 services:
+  redis:
+    image: redis:7.4-alpine
+    container_name: deposit_month_redis
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env or run scripts/setup-lab4.ps1}
+    command: ["sh", "-c", "exec redis-server --appendonly yes --requirepass \"$$REDIS_PASSWORD\""]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   minio:
     container_name: minio_storage
     image: minio/minio:latest
@@ -36,5 +53,6 @@ services:
       - postgres
 
 volumes:
+  redis-data:
   minio-data:
   postgres-data:

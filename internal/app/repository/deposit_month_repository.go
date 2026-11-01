@@ -252,7 +252,6 @@ func (r *Repository) PublishDraft(
 	return nil
 }
 
-// Старый метод ЛР2.
 func (r *Repository) DeleteDepositMonthSQL(
 	depositMonthID int,
 ) error {
@@ -410,6 +409,13 @@ func (r *Repository) GetFeedDepositMonthAPI(
 	currentUserID int,
 ) (ds.DepositMonthSerializer, error) {
 	var depositMonth ds.DepositMonth
+	if depositMonthID == 0 {
+		err := r.db.Where("status = ?", ds.DepositMonthStatusPublished).Order("id ASC").First(&depositMonth).Error
+		if err != nil {
+			return ds.DepositMonthSerializer{}, err
+		}
+		return r.serializeDepositMonth(depositMonth, currentUserID)
+	}
 
 	if next {
 		err := r.db.

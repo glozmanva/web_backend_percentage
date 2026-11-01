@@ -1,0 +1,757 @@
+basePath: /api
+definitions:
+  dto.DeauthenticationResponse:
+    properties:
+      message:
+        example: выход выполнен
+        type: string
+    type: object
+  dto.DeleteDepositMonthResponse:
+    properties:
+      id:
+        example: 1
+        type: integer
+      status:
+        enum:
+        - deleted
+        example: deleted
+        type: string
+    type: object
+  dto.DepositMonthResponse:
+    properties:
+      created_at:
+        example: "2026-10-20T10:00:00Z"
+        format: date-time
+        type: string
+      days_count:
+        example: 31
+        type: integer
+        x-nullable: true
+      description:
+        example: Расчёт за январь
+        type: string
+        x-nullable: true
+      formed_at:
+        example: "2026-10-20T10:01:00Z"
+        format: date-time
+        type: string
+        x-nullable: true
+      id:
+        example: 1
+        type: integer
+      image_url:
+        example: http://localhost:9000/deposit-months/deposit_month_1_image.jpg
+        type: string
+        x-nullable: true
+      month_number:
+        example: 1
+        type: integer
+        x-nullable: true
+      name:
+        example: Январь
+        type: string
+      status:
+        enum:
+        - draft
+        - published
+        - deleted
+        example: published
+        type: string
+      video_url:
+        example: http://localhost:9000/deposit-months/deposit_month_1_video.mp4
+        type: string
+        x-nullable: true
+    type: object
+  dto.DepositMonthWithLikesResponse:
+    properties:
+      created_at:
+        example: "2026-10-20T10:00:00Z"
+        format: date-time
+        type: string
+      days_count:
+        example: 31
+        type: integer
+        x-nullable: true
+      description:
+        example: Расчёт за январь
+        type: string
+        x-nullable: true
+      formed_at:
+        example: "2026-10-20T10:01:00Z"
+        format: date-time
+        type: string
+        x-nullable: true
+      id:
+        example: 1
+        type: integer
+      image_url:
+        example: http://localhost:9000/deposit-months/deposit_month_1_image.jpg
+        type: string
+        x-nullable: true
+      is_creator:
+        enum:
+        - 0
+        - 1
+        example: 1
+        type: integer
+      is_liked:
+        enum:
+        - 0
+        - 1
+        example: 1
+        type: integer
+      likes_count:
+        example: 2
+        type: integer
+      month_number:
+        example: 1
+        type: integer
+        x-nullable: true
+      name:
+        example: Январь
+        type: string
+      status:
+        enum:
+        - draft
+        - published
+        - deleted
+        example: published
+        type: string
+      video_url:
+        example: http://localhost:9000/deposit-months/deposit_month_1_video.mp4
+        type: string
+        x-nullable: true
+    type: object
+  dto.ErrorResponse:
+    properties:
+      error:
+        example: черновик не найден
+        type: string
+    type: object
+  dto.LikeRequest:
+    properties:
+      liked:
+        enum:
+        - 0
+        - 1
+        example: 1
+        type: integer
+    required:
+    - liked
+    type: object
+  dto.LikeResponse:
+    properties:
+      id:
+        example: 1
+        type: integer
+      likeCount:
+        example: 2
+        type: integer
+      liked:
+        enum:
+        - 0
+        - 1
+        example: 1
+        type: integer
+    type: object
+  dto.LoginRequest:
+    properties:
+      email:
+        example: ivan@example.com
+        maxLength: 255
+        type: string
+      password:
+        example: example-password
+        maxLength: 72
+        type: string
+    required:
+    - email
+    - password
+    type: object
+  dto.PublishDepositMonthRequest:
+    properties:
+      days_count:
+        example: 31
+        maximum: 31
+        minimum: 28
+        type: integer
+      description:
+        example: Расчёт за январь
+        type: string
+      month_number:
+        example: 1
+        maximum: 12
+        minimum: 1
+        type: integer
+      name:
+        example: Январь
+        type: string
+    required:
+    - days_count
+    - description
+    - month_number
+    - name
+    type: object
+  dto.RefreshRequest:
+    properties:
+      refresh_token:
+        type: string
+    required:
+    - refresh_token
+    type: object
+  dto.RegisterUserRequest:
+    properties:
+      birth_date:
+        example: "2000-01-15"
+        format: date
+        type: string
+      email:
+        example: ivan@example.com
+        maxLength: 255
+        type: string
+      full_name:
+        example: Иван Иванов
+        maxLength: 255
+        type: string
+      password:
+        example: example-password
+        maxLength: 72
+        minLength: 8
+        type: string
+    required:
+    - birth_date
+    - email
+    - full_name
+    - password
+    type: object
+  dto.TokenResponse:
+    properties:
+      access_token:
+        type: string
+      expires_in:
+        example: 900
+        type: integer
+      is_moderator:
+        example: false
+        type: boolean
+      refresh_expires_in:
+        example: 604800
+        type: integer
+      refresh_token:
+        type: string
+      role:
+        enum:
+        - buyer
+        - manager
+        - admin
+        example: buyer
+        type: string
+      token_type:
+        example: Bearer
+        type: string
+      user_id:
+        example: 1
+        type: integer
+    type: object
+  dto.UserResponse:
+    properties:
+      birth_date:
+        example: "2000-01-15"
+        format: date
+        type: string
+      email:
+        example: ivan@example.com
+        type: string
+      full_name:
+        example: Иван Иванов
+        type: string
+      id:
+        example: 1
+        type: integer
+      role:
+        enum:
+        - buyer
+        - manager
+        - admin
+        example: buyer
+        type: string
+    type: object
+info:
+  contact: {}
+  description: REST API расчётных месяцев. Публичное чтение и операции создателя по
+    Bearer JWT. Выход отзывает JWT через blacklist Redis.
+  title: Deposit Month API
+  version: "1.0"
+paths:
+  /deposit-months:
+    get:
+      description: Фильтрация включительно по числу дней; min_days_count не должен
+        превышать max_days_count. Чтение публичное; при наличии Bearer JWT персональные
+        поля относятся к вошедшему пользователю, иначе равны 0.
+      parameters:
+      - default: 28
+        description: Минимальное число дней
+        in: query
+        maximum: 31
+        minimum: 28
+        name: min_days_count
+        type: integer
+      - default: 31
+        description: Максимальное число дней
+        in: query
+        maximum: 31
+        minimum: 28
+        name: max_days_count
+        type: integer
+      - description: Необязательный Bearer <access_token> для персональных полей
+        in: header
+        name: Authorization
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: Опубликованные записи; пустой список возвращается как []
+          schema:
+            items:
+              $ref: '#/definitions/dto.DepositMonthWithLikesResponse'
+            type: array
+        "400":
+          description: Некорректные фильтры
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Ошибка репозитория
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Список опубликованных расчётных месяцев
+      tags:
+      - deposit-months
+    post:
+      consumes:
+      - multipart/form-data
+      description: У вошедшего пользователя может быть один черновик. Все три поля
+        обязательны. Тип файлов проверяется по содержимому.
+      parameters:
+      - description: Название расчётного месяца
+        in: formData
+        name: name
+        required: true
+        type: string
+      - description: 'Изображение: JPEG, PNG, GIF или WebP'
+        in: formData
+        name: image
+        required: true
+        type: file
+      - description: 'Видео: MP4, WebM или QuickTime'
+        in: formData
+        name: video
+        required: true
+        type: file
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Созданный черновик с URL файлов в MinIO
+          schema:
+            $ref: '#/definitions/dto.DepositMonthResponse'
+        "400":
+          description: Некорректная форма, отсутствующее поле или неподдерживаемый
+            файл
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Токен отсутствует, истёк или отозван
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Недостаточно прав
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: У пользователя уже есть черновик
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Ошибка PostgreSQL или MinIO
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Redis недоступен
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать черновик с изображением и видео
+      tags:
+      - deposit-months
+  /deposit-months/{id}:
+    delete:
+      description: Устанавливает status=deleted для записи вошедшего пользователя.
+      parameters:
+      - description: Положительный ID записи
+        in: path
+        minimum: 1
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.DeleteDepositMonthResponse'
+        "400":
+          description: Некорректный id
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Токен отсутствует, истёк или отозван
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Недостаточно прав
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Запись не найдена, уже удалена или принадлежит другому пользователю
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Ошибка репозитория
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Redis недоступен
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Логически удалить свой черновик или опубликованную запись
+      tags:
+      - deposit-months
+  /deposit-months/{id}/like:
+    post:
+      consumes:
+      - application/json
+      description: liked=1 устанавливает лайк вошедшего пользователя, liked=0 снимает.
+        Повторная установка не создаёт дубликат.
+      parameters:
+      - description: Положительный ID опубликованной записи
+        in: path
+        minimum: 1
+        name: id
+        required: true
+        type: integer
+      - description: Состояние лайка
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LikeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.LikeResponse'
+        "400":
+          description: Некорректный id, JSON или liked (только 0/1)
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Токен отсутствует, истёк или отозван
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Недостаточно прав
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Опубликованная запись не найдена
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Ошибка репозитория
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Redis недоступен
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Установить или снять лайк
+      tags:
+      - deposit-months
+  /deposit-months/draft:
+    get:
+      description: Возвращает черновик вошедшего пользователя.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.DepositMonthResponse'
+        "401":
+          description: Токен отсутствует, истёк или отозван
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Недостаточно прав
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Черновик не найден
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Ошибка репозитория
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Redis недоступен
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Черновик текущего пользователя
+      tags:
+      - deposit-months
+    put:
+      consumes:
+      - application/json
+      description: Публикует черновик вошедшего пользователя и заполняет formed_at.
+      parameters:
+      - description: Поля для публикации
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PublishDepositMonthRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.DepositMonthResponse'
+        "400":
+          description: Некорректный JSON или значения полей
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Токен отсутствует, истёк или отозван
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "403":
+          description: Недостаточно прав
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Черновик не найден
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Ошибка репозитория
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Redis недоступен
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Заполнить и опубликовать черновик
+      tags:
+      - deposit-months
+  /deposit-months/feed:
+    get:
+      description: Без id возвращается первая опубликованная запись. С id и next=false
+        возвращается указанная запись, с next=true — следующая с переходом к первой
+        после последней.
+      parameters:
+      - description: Положительный ID записи; без параметра — первая запись
+        example: 1
+        in: query
+        minimum: 1
+        name: id
+        type: integer
+      - default: false
+        description: false — текущая запись; true — следующая
+        in: query
+        name: next
+        type: boolean
+      - description: Необязательный Bearer <access_token> для персональных полей
+        in: header
+        name: Authorization
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.DepositMonthWithLikesResponse'
+        "400":
+          description: Некорректный id или next
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Опубликованная запись не найдена
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Ошибка репозитория
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Запись ленты
+      tags:
+      - deposit-months
+  /users:
+    post:
+      consumes:
+      - application/json
+      description: Создаёт пользователя с ролью buyer и bcrypt-хешем пароля. После
+        входа доступны операции создателя. Поле role клиента игнорируется. birth_date
+        имеет формат YYYY-MM-DD; пароль не включается в ответ.
+      parameters:
+      - description: Данные пользователя
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RegisterUserRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.UserResponse'
+        "400":
+          description: Некорректный JSON, отсутствующие поля или неверный формат даты
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "409":
+          description: Email уже зарегистрирован
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Ошибка репозитория
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Зарегистрировать пользователя
+      tags:
+      - users
+  /users/authentication:
+    post:
+      consumes:
+      - application/json
+      description: Проверяет bcrypt-хеш и выдаёт JWT access/refresh, user_id, role
+        и is_moderator для интерфейса. Сроки указаны в секундах. Redis хранит идентификатор
+        refresh для одноразовой ротации; access проверяется по подписи, сроку и blacklist.
+      parameters:
+      - description: Учётные данные
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.LoginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.TokenResponse'
+        "400":
+          description: Некорректный JSON или отсутствующие поля
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Неверный email или пароль
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: PostgreSQL или Redis недоступны
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Вход по email и паролю
+      tags:
+      - users
+  /users/deauthentication:
+    post:
+      description: 'Отзывает всю сессию JWT в Redis: её access и refresh больше не
+        принимаются. Другие сессии пользователя остаются активны. Тело запроса не
+        требуется.'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.DeauthenticationResponse'
+        "401":
+          description: Токен отсутствует, истёк или отозван
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Redis недоступен
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Выход из текущей сессии
+      tags:
+      - users
+  /users/refresh:
+    post:
+      consumes:
+      - application/json
+      description: 'Одноразовая ротация: refresh передаётся в JSON. Старая пара access/refresh
+        сразу отзывается. Повторное использование старого refresh отклоняется. Текущая
+        роль повторно читается из PostgreSQL.'
+      parameters:
+      - description: Refresh-токен
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.RefreshRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.TokenResponse'
+        "400":
+          description: Некорректный JSON
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Refresh-токен истёк, отозван или уже использован
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: PostgreSQL или Redis недоступны
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Обновить пару JWT
+      tags:
+      - users
+schemes:
+- http
+- https
+securityDefinitions:
+  BearerAuth:
+    description: Введите Bearer <access_token>, полученный через POST /api/users/authentication.
+      Refresh-токен передаётся только в JSON метода обновления.
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

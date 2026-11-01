@@ -5,6 +5,7 @@ import (
 
 	"deposit_month/internal/app/ds"
 	"deposit_month/internal/app/dsn"
+	"deposit_month/internal/app/migration"
 
 	"github.com/joho/godotenv"
 	"gorm.io/driver/postgres"
@@ -130,5 +131,8 @@ func main() {
 		`,
 	)
 
+	if err := migration.Auth(db); err != nil {
+		panic(err)
+	}
 	fmt.Println("migration completed")
 }
