@@ -136,6 +136,33 @@ func TestLab4Integration(t *testing.T) {
 		}
 		return request(method, path, token, "application/json", bytes.NewReader(data), status)
 	}
+	getPublishedMonths := func(token, query string) []map[string]any {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, server.URL+"/api/deposit-months"+query, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		response, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("list request returned %d", response.StatusCode)
+		}
+		var months []map[string]any
+		if err := json.NewDecoder(response.Body).Decode(&months); err != nil {
+			t.Fatal(err)
+		}
+		if months == nil {
+			t.Fatal("list must be a JSON array, including when empty")
+		}
+		checks++
+		return months
+	}
 	login := func(email string) map[string]any {
 		t.Helper()
 		return jsonRequest("POST", "/api/users/authentication", "", map[string]string{"email": email, "password": "test-password"}, 200)
@@ -220,6 +247,12 @@ func TestLab4Integration(t *testing.T) {
 	if draft["image_url"] == nil || draft["video_url"] == nil {
 		t.Fatal("MinIO upload URLs missing")
 	}
+	for _, field := range []string{"description", "month_number", "days_count", "formed_at"} {
+		value, exists := draft[field]
+		if !exists || value != nil {
+			t.Fatalf("draft field %s must be present with null before publication", field)
+		}
+	}
 	upload(access(creator), 409)
 	request("GET", "/api/deposit-months/draft", access(creator), "", nil, 200)
 	request("GET", "/api/deposit-months/draft", access(other), "", nil, 404)
@@ -243,11 +276,36 @@ func TestLab4Integration(t *testing.T) {
 	if personal["is_creator"] != float64(1) {
 		t.Fatal("JWT creator not applied")
 	}
+	for _, tc := range []struct {
+		token     string
+		query     string
+		count     int
+		isCreator float64
+	}{
+		{"", "?min_days_count=28&max_days_count=31", 1, 0},
+		{access(creator), "?min_days_count=31&max_days_count=31", 1, 1},
+		{access(other), "?min_days_count=28&max_days_count=31", 1, 0},
+		{"", "?min_days_count=28&max_days_count=30", 0, 0},
+	} {
+		months := getPublishedMonths(tc.token, tc.query)
+		if len(months) != tc.count {
+			t.Fatalf("filter %s: expected %d months, got %d", tc.query, tc.count, len(months))
+		}
+		for _, month := range months {
+			if month["id"] != float64(id) || month["is_creator"] != tc.isCreator || month["is_liked"] != float64(0) {
+				t.Fatalf("list returned incorrect record or personal flags: %+v", month)
+			}
+		}
+	}
 	request("GET", "/api/deposit-months/feed?id="+idString+"&next=true", "", "", nil, 200)
 	for _, value := range []int{1, 1, 0} {
 		liked := jsonRequest("POST", "/api/deposit-months/"+idString+"/like", access(buyer), map[string]int{"liked": value}, 200)
 		if liked["liked"] != float64(value) || liked["likeCount"] != float64(value) {
 			t.Fatal("like identity or count mismatch")
+		}
+		months := getPublishedMonths(access(buyer), "")
+		if len(months) != 1 || months[0]["is_liked"] != float64(value) || months[0]["likes_count"] != float64(value) {
+			t.Fatal("like change was not reflected in list fields is_liked and likes_count")
 		}
 	}
 	jsonRequest("POST", "/api/deposit-months/"+idString+"/like", access(buyer), map[string]int{"liked": 2}, 400)

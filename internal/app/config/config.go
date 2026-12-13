@@ -58,6 +58,13 @@ func NewConfig() (*Config, error) {
 	if err := viper.Unmarshal(cfg); err != nil {
 		return nil, err
 	}
+	if value := os.Getenv("SERVICE_PORT"); value != "" {
+		port, err := strconv.Atoi(value)
+		if err != nil || port < 1 || port > 65535 {
+			return nil, fmt.Errorf("SERVICE_PORT must be a port number between 1 and 65535")
+		}
+		cfg.ServicePort = port
+	}
 	if value := os.Getenv("JWT_SECRET"); value != "" {
 		cfg.JWT.Secret = value
 	}

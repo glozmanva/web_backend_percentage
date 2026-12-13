@@ -68,6 +68,7 @@ func validateDepositMonthFile(
 }
 
 // @Summary Список опубликованных расчётных месяцев
+// @ID getDepositMonths
 // @Description Фильтрация включительно по числу дней; min_days_count не должен превышать max_days_count. Чтение публичное; при наличии Bearer JWT персональные поля относятся к вошедшему пользователю, иначе равны 0.
 // @Tags deposit-months
 // @Produce json
@@ -154,6 +155,7 @@ func (h *Handler) GetDepositMonthsAPI(
 }
 
 // @Summary Запись ленты
+// @ID getDepositMonthFeed
 // @Description Без id возвращается первая опубликованная запись. С id и next=false возвращается указанная запись, с next=true — следующая с переходом к первой после последней.
 // @Tags deposit-months
 // @Produce json
@@ -224,6 +226,7 @@ func (h *Handler) GetDepositMonthFeedAPI(
 }
 
 // @Summary Черновик текущего пользователя
+// @ID getDepositMonthDraft
 // @Description Возвращает черновик вошедшего пользователя.
 // @Tags deposit-months
 // @Produce json
@@ -270,6 +273,7 @@ func (h *Handler) GetDraftDepositMonthAPI(
 }
 
 // @Summary Создать черновик с изображением и видео
+// @ID createDepositMonthDraft
 // @Description У вошедшего пользователя может быть один черновик. Все три поля обязательны. Тип файлов проверяется по содержимому.
 // @Tags deposit-months
 // @Accept multipart/form-data
@@ -475,6 +479,7 @@ func (h *Handler) CreateDepositMonthAPI(
 }
 
 // @Summary Заполнить и опубликовать черновик
+// @ID publishDepositMonthDraft
 // @Description Публикует черновик вошедшего пользователя и заполняет formed_at.
 // @Tags deposit-months
 // @Accept json
@@ -625,6 +630,7 @@ func (h *Handler) PublishDepositMonthAPI(
 }
 
 // @Summary Логически удалить свой черновик или опубликованную запись
+// @ID deleteDepositMonth
 // @Description Устанавливает status=deleted для записи вошедшего пользователя.
 // @Tags deposit-months
 // @Produce json
@@ -693,6 +699,7 @@ func (h *Handler) DeleteDepositMonthAPI(
 }
 
 // @Summary Установить или снять лайк
+// @ID setDepositMonthLike
 // @Description liked=1 устанавливает лайк вошедшего пользователя, liked=0 снимает. Повторная установка не создаёт дубликат.
 // @Tags deposit-months
 // @Accept json

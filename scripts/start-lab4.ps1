@@ -83,7 +83,8 @@ for ($attempt = 0; $attempt -lt 20; $attempt++) {
     Start-Sleep -Seconds 1
 }
 if (-not $ready) { throw 'PostgreSQL or MinIO did not become ready' }
-Write-Host 'Services ready. Swagger: http://localhost:8080/swagger/index.html'
+$servicePort = if ($env:SERVICE_PORT) { $env:SERVICE_PORT } else { '8080' }
+Write-Host "Services ready. Swagger: http://127.0.0.1:${servicePort}/swagger/index.html"
 if (-not $NoRun) {
     go run ./cmd/deposit_month
     if ($LASTEXITCODE -ne 0) { throw 'Go server exited with an error; see docs/DOCKER_TROUBLESHOOTING.md' }

@@ -164,3 +164,57 @@ func TestSwaggerUIAndTryItOutEndpoints(t *testing.T) {
 		})
 	}
 }
+
+func TestSwaggerReadyForFrontendGeneration(t *testing.T) {
+	var document spec.Swagger
+	if err := json.Unmarshal([]byte(docs.SwaggerInfo.ReadDoc()), &document); err != nil {
+		t.Fatal(err)
+	}
+	expected := map[string]*spec.Operation{
+		"getDepositMonths":         document.Paths.Paths["/deposit-months"].Get,
+		"getDepositMonthFeed":      document.Paths.Paths["/deposit-months/feed"].Get,
+		"getDepositMonthDraft":     document.Paths.Paths["/deposit-months/draft"].Get,
+		"createDepositMonthDraft":  document.Paths.Paths["/deposit-months"].Post,
+		"publishDepositMonthDraft": document.Paths.Paths["/deposit-months/draft"].Put,
+		"deleteDepositMonth":       document.Paths.Paths["/deposit-months/{id}"].Delete,
+		"setDepositMonthLike":      document.Paths.Paths["/deposit-months/{id}/like"].Post,
+		"registerUser":             document.Paths.Paths["/users"].Post,
+		"authenticateUser":         document.Paths.Paths["/users/authentication"].Post,
+		"deauthenticateUser":       document.Paths.Paths["/users/deauthentication"].Post,
+		"refreshUserTokens":        document.Paths.Paths["/users/refresh"].Post,
+	}
+	for id, operation := range expected {
+		if operation == nil || operation.ID != id {
+			t.Errorf("expected a stable domain operationId %q, got %+v", id, operation)
+		}
+	}
+
+	// Response keys are always present, including zero counters and nullable draft fields.
+	for _, name := range []string{
+		"dto.ErrorResponse", "dto.DeauthenticationResponse", "dto.DepositMonthResponse",
+		"dto.DepositMonthWithLikesResponse", "dto.LikeResponse", "dto.DeleteDepositMonthResponse",
+		"dto.UserResponse", "dto.TokenResponse",
+	} {
+		schema, ok := document.Definitions[name]
+		if !ok || len(schema.Properties) == 0 {
+			t.Fatalf("response schema %s is missing", name)
+		}
+		required := make(map[string]bool)
+		for _, field := range schema.Required {
+			required[field] = true
+		}
+		for field := range schema.Properties {
+			if !required[field] {
+				t.Errorf("%s.%s must be present in generated response types", name, field)
+			}
+		}
+	}
+	for _, name := range []string{"dto.DepositMonthResponse", "dto.DepositMonthWithLikesResponse"} {
+		for _, field := range []string{"description", "image_url", "video_url", "month_number", "days_count", "formed_at"} {
+			property := document.Definitions[name].Properties[field]
+			if property.Extensions["x-nullable"] != true {
+				t.Errorf("%s.%s must allow null for a draft or missing media", name, field)
+			}
+		}
+	}
+}

@@ -15,6 +15,7 @@ import (
 )
 
 // @Summary Зарегистрировать пользователя
+// @ID registerUser
 // @Description Создаёт пользователя с ролью buyer и bcrypt-хешем пароля. После входа доступны операции создателя. Поле role клиента игнорируется. birth_date имеет формат YYYY-MM-DD; пароль не включается в ответ.
 // @Tags users
 // @Accept json
@@ -104,6 +105,7 @@ func (h *Handler) RegisterUserAPI(
 }
 
 // @Summary Вход по email и паролю
+// @ID authenticateUser
 // @Description Проверяет bcrypt-хеш и выдаёт JWT access/refresh, user_id, role и is_moderator для интерфейса. Сроки указаны в секундах. Redis хранит идентификатор refresh для одноразовой ротации; access проверяется по подписи, сроку и blacklist.
 // @Tags users
 // @Accept json
@@ -136,6 +138,7 @@ func (h *Handler) AuthenticateUserAPI(
 }
 
 // @Summary Выход из текущей сессии
+// @ID deauthenticateUser
 // @Description Отзывает всю сессию JWT в Redis: её access и refresh больше не принимаются. Другие сессии пользователя остаются активны. Тело запроса не требуется.
 // @Tags users
 // @Produce json
@@ -160,6 +163,7 @@ func (h *Handler) DeauthenticateUserAPI(
 }
 
 // @Summary Обновить пару JWT
+// @ID refreshUserTokens
 // @Description Одноразовая ротация: refresh передаётся в JSON. Старая пара access/refresh сразу отзывается. Повторное использование старого refresh отклоняется. Текущая роль повторно читается из PostgreSQL.
 // @Tags users
 // @Accept json

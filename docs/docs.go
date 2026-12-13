@@ -24,6 +24,7 @@ const docTemplate = `{
                     "deposit-months"
                 ],
                 "summary": "Список опубликованных расчётных месяцев",
+                "operationId": "getDepositMonths",
                 "parameters": [
                     {
                         "maximum": 31,
@@ -91,6 +92,7 @@ const docTemplate = `{
                     "deposit-months"
                 ],
                 "summary": "Создать черновик с изображением и видео",
+                "operationId": "createDepositMonthDraft",
                 "parameters": [
                     {
                         "type": "string",
@@ -175,6 +177,7 @@ const docTemplate = `{
                     "deposit-months"
                 ],
                 "summary": "Черновик текущего пользователя",
+                "operationId": "getDepositMonthDraft",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -231,6 +234,7 @@ const docTemplate = `{
                     "deposit-months"
                 ],
                 "summary": "Заполнить и опубликовать черновик",
+                "operationId": "publishDepositMonthDraft",
                 "parameters": [
                     {
                         "description": "Поля для публикации",
@@ -298,6 +302,7 @@ const docTemplate = `{
                     "deposit-months"
                 ],
                 "summary": "Запись ленты",
+                "operationId": "getDepositMonthFeed",
                 "parameters": [
                     {
                         "minimum": 1,
@@ -364,6 +369,7 @@ const docTemplate = `{
                     "deposit-months"
                 ],
                 "summary": "Логически удалить свой черновик или опубликованную запись",
+                "operationId": "deleteDepositMonth",
                 "parameters": [
                     {
                         "minimum": 1,
@@ -438,6 +444,7 @@ const docTemplate = `{
                     "deposit-months"
                 ],
                 "summary": "Установить или снять лайк",
+                "operationId": "setDepositMonthLike",
                 "parameters": [
                     {
                         "minimum": 1,
@@ -516,6 +523,7 @@ const docTemplate = `{
                     "users"
                 ],
                 "summary": "Зарегистрировать пользователя",
+                "operationId": "registerUser",
                 "parameters": [
                     {
                         "description": "Данные пользователя",
@@ -568,6 +576,7 @@ const docTemplate = `{
                     "users"
                 ],
                 "summary": "Вход по email и паролю",
+                "operationId": "authenticateUser",
                 "parameters": [
                     {
                         "description": "Учётные данные",
@@ -622,6 +631,7 @@ const docTemplate = `{
                     "users"
                 ],
                 "summary": "Выход из текущей сессии",
+                "operationId": "deauthenticateUser",
                 "responses": {
                     "200": {
                         "description": "OK",
@@ -657,6 +667,7 @@ const docTemplate = `{
                     "users"
                 ],
                 "summary": "Обновить пару JWT",
+                "operationId": "refreshUserTokens",
                 "parameters": [
                     {
                         "description": "Refresh-токен",
@@ -700,6 +711,9 @@ const docTemplate = `{
     "definitions": {
         "dto.DeauthenticationResponse": {
             "type": "object",
+            "required": [
+                "message"
+            ],
             "properties": {
                 "message": {
                     "type": "string",
@@ -709,6 +723,10 @@ const docTemplate = `{
         },
         "dto.DeleteDepositMonthResponse": {
             "type": "object",
+            "required": [
+                "id",
+                "status"
+            ],
             "properties": {
                 "id": {
                     "type": "integer",
@@ -725,6 +743,18 @@ const docTemplate = `{
         },
         "dto.DepositMonthResponse": {
             "type": "object",
+            "required": [
+                "created_at",
+                "days_count",
+                "description",
+                "formed_at",
+                "id",
+                "image_url",
+                "month_number",
+                "name",
+                "status",
+                "video_url"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string",
@@ -783,6 +813,21 @@ const docTemplate = `{
         },
         "dto.DepositMonthWithLikesResponse": {
             "type": "object",
+            "required": [
+                "created_at",
+                "days_count",
+                "description",
+                "formed_at",
+                "id",
+                "image_url",
+                "is_creator",
+                "is_liked",
+                "likes_count",
+                "month_number",
+                "name",
+                "status",
+                "video_url"
+            ],
             "properties": {
                 "created_at": {
                     "type": "string",
@@ -861,6 +906,9 @@ const docTemplate = `{
         },
         "dto.ErrorResponse": {
             "type": "object",
+            "required": [
+                "error"
+            ],
             "properties": {
                 "error": {
                     "type": "string",
@@ -886,6 +934,11 @@ const docTemplate = `{
         },
         "dto.LikeResponse": {
             "type": "object",
+            "required": [
+                "id",
+                "likeCount",
+                "liked"
+            ],
             "properties": {
                 "id": {
                     "type": "integer",
@@ -1000,6 +1053,16 @@ const docTemplate = `{
         },
         "dto.TokenResponse": {
             "type": "object",
+            "required": [
+                "access_token",
+                "expires_in",
+                "is_moderator",
+                "refresh_expires_in",
+                "refresh_token",
+                "role",
+                "token_type",
+                "user_id"
+            ],
             "properties": {
                 "access_token": {
                     "type": "string"
@@ -1040,6 +1103,13 @@ const docTemplate = `{
         },
         "dto.UserResponse": {
             "type": "object",
+            "required": [
+                "birth_date",
+                "email",
+                "full_name",
+                "id",
+                "role"
+            ],
             "properties": {
                 "birth_date": {
                     "type": "string",
