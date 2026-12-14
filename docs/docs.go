@@ -45,6 +45,24 @@ const docTemplate = `{
                         "in": "query"
                     },
                     {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 1,
+                        "description": "Номер страницы",
+                        "name": "page",
+                        "in": "query"
+                    },
+                    {
+                        "maximum": 100,
+                        "minimum": 1,
+                        "type": "integer",
+                        "default": 10,
+                        "description": "Карточек на странице",
+                        "name": "limit",
+                        "in": "query"
+                    },
+                    {
                         "type": "string",
                         "description": "Необязательный Bearer \u003caccess_token\u003e для персональных полей",
                         "name": "Authorization",
@@ -53,16 +71,13 @@ const docTemplate = `{
                 ],
                 "responses": {
                     "200": {
-                        "description": "Опубликованные записи; пустой список возвращается как []",
+                        "description": "Страница и общее число совпадений; пустая страница содержит data: []",
                         "schema": {
-                            "type": "array",
-                            "items": {
-                                "$ref": "#/definitions/dto.DepositMonthWithLikesResponse"
-                            }
+                            "$ref": "#/definitions/dto.DepositMonthPageResponse"
                         }
                     },
                     "400": {
-                        "description": "Некорректные фильтры",
+                        "description": "Некорректные фильтры или параметры пагинации",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -294,7 +309,7 @@ const docTemplate = `{
         },
         "/deposit-months/feed": {
             "get": {
-                "description": "Без id возвращается первая опубликованная запись. С id и next=false возвращается указанная запись, с next=true — следующая с переходом к первой после последней.",
+                "description": "С feed_session Redis хранит случайную последовательность до 100 карточек. Без id возвращается первая карточка сессии, с next=true — следующая, с обновлением набора после последней. Прямой запрос по id возвращает указанную карточку. Без feed_session применяется порядок по ID.",
                 "produces": [
                     "application/json"
                 ],
@@ -317,6 +332,13 @@ const docTemplate = `{
                         "default": false,
                         "description": "false — текущая запись; true — следующая",
                         "name": "next",
+                        "in": "query"
+                    },
+                    {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "UUID сессии ленты гостя или вошедшего пользователя",
+                        "name": "feed_session",
                         "in": "query"
                     },
                     {
@@ -347,6 +369,12 @@ const docTemplate = `{
                     },
                     "500": {
                         "description": "Ошибка репозитория",
+                        "schema": {
+                            "$ref": "#/definitions/dto.ErrorResponse"
+                        }
+                    },
+                    "503": {
+                        "description": "Не удалось получить сессионную ленту",
                         "schema": {
                             "$ref": "#/definitions/dto.ErrorResponse"
                         }
@@ -738,6 +766,35 @@ const docTemplate = `{
                         "deleted"
                     ],
                     "example": "deleted"
+                }
+            }
+        },
+        "dto.DepositMonthPageResponse": {
+            "type": "object",
+            "required": [
+                "data",
+                "limit",
+                "page",
+                "total"
+            ],
+            "properties": {
+                "data": {
+                    "type": "array",
+                    "items": {
+                        "$ref": "#/definitions/dto.DepositMonthWithLikesResponse"
+                    }
+                },
+                "limit": {
+                    "type": "integer",
+                    "example": 10
+                },
+                "page": {
+                    "type": "integer",
+                    "example": 1
+                },
+                "total": {
+                    "type": "integer",
+                    "example": 2638
                 }
             }
         },

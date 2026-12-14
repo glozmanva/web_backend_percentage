@@ -10,3 +10,38 @@
 
 Без авторизации в `Swagger` должно быть доступно только чтение-получение данных через API, с авторизацией - методы `создателя`.
 
+# ЛР8. Индексы и сессионная лента
+
+$env:DB_NAME = 'deposit_month_indexes_db'
+$env:SERVICE_PORT = '18088'
+.\scripts\start-lab4.ps1 -NoRun
+go run ./cmd/seed-deposit-months
+go run ./cmd/deposit_month
+```
+
+Генератор Go/Faker доводит набор до 120 000 опубликованных тестовых карточек.
+Для базы с девятью исходными опубликованными карточками итог составляет 120 009.
+
+- Swagger доступен по адресу [127.0.0.1:18088/swagger/index.html](http://127.0.0.1:18088/swagger/index.html).
+  Импортируйте [коллекцию Postman](docs/LAB8_indexes.postman_collection.json) и запустите её по порядку.
+- `GET /api/deposit-months?min_days_count=29&max_days_count=29&page=2&limit=10` возвращает
+  `data`, `total`, `page`, `limit`. По умолчанию страница 1 и лимит 10, допустимый лимит от 1 до 100.
+  `total` — количество всех совпадений, порядок карточек — по номеру месяца, затем по ID.
+- Сравните одинаковые запросы из второго PowerShell командой
+  `powershell -ExecutionPolicy Bypass -File .\scripts\compare-deposit-month-index.ps1`.
+  Скрипт выводит планы `EXPLAIN (ANALYZE, BUFFERS)`, семь HTTP-замеров в каждом режиме и восстанавливает частичный B-tree индекс.
+- При загрузке React передаёт UUID `feed_session` в `GET /api/deposit-months/feed`.
+  Redis хранит ID карточек и их позиции от 1 до 100 в sorted set. Ключ включает имя базы, ID пользователя
+  (0 у гостя) и UUID браузерной сессии, время жизни набора — 24 часа.
+  Для следующей карточки передаются `id` и `next=true`. После сотой сервер сохраняет новую сотню.
+  Прямой переход с плитки сохраняет обращение по `id`.
+
+Для показа Redis нужно открыть оболочку контейнера командой `docker exec -it deposit_month_redis sh` и выполнить:
+
+```sh
+export REDISCLI_AUTH="$REDIS_PASSWORD"
+redis-cli --scan --pattern 'deposit_month.feed:deposit_month_indexes_db:*'
+redis-cli ZCARD '<ключ из предыдущей команды>'
+redis-cli ZRANGE '<ключ из предыдущей команды>' 0 99 WITHSCORES
+```
+

@@ -15,6 +15,7 @@ import (
 
 	"github.com/minio/minio-go/v7"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type DepositMonthWithLikes struct {
@@ -350,57 +351,51 @@ func (r *Repository) serializeDepositMonth(
 }
 
 func (r *Repository) GetPublishedDepositMonthsAPI(
-	minDaysCount int,
-	maxDaysCount int,
-	currentUserID int,
-) ([]ds.DepositMonthSerializer, error) {
-	var depositMonths []ds.DepositMonth
-
-	err := r.db.
-		Where(
-			"status = ?",
-			ds.DepositMonthStatusPublished,
-		).
-		Where(
-			"days_count BETWEEN ? AND ?",
-			minDaysCount,
-			maxDaysCount,
-		).
-		Order(
-			"month_number ASC",
-		).
-		Find(
-			&depositMonths,
-		).Error
-
-	if err != nil {
-		return nil, err
+	ctx context.Context,
+	minDaysCount, maxDaysCount, currentUserID, limit int,
+	offset int64,
+) ([]ds.DepositMonthSerializer, int64, error) {
+	query := r.db.WithContext(ctx).Table("deposit_months").
+		Where("status = 'published'")
+	if minDaysCount == maxDaysCount {
+		query = query.Where("days_count = ?", minDaysCount)
+	} else {
+		query = query.Where("days_count BETWEEN ? AND ?", minDaysCount, maxDaysCount)
 	}
 
-	result := make(
-		[]ds.DepositMonthSerializer,
-		0,
-		len(depositMonths),
-	)
-
-	for _, depositMonth := range depositMonths {
-		serialized, err :=
-			r.serializeDepositMonth(
-				depositMonth,
-				currentUserID,
-			)
-
-		if err != nil {
-			return nil, err
-		}
-
-		result = append(
-			result,
-			serialized,
-		)
+	var total int64
+	if err := query.Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	result := make([]ds.DepositMonthSerializer, 0, limit)
+	if offset >= total {
+		return result, total, nil
 	}
 
-	return result, nil
+	err := query.Select(`deposit_months.*,
+		(SELECT count(*) FROM deposit_month_likes l WHERE l.deposit_month_id = deposit_months.id) AS likes_count,
+		(CASE WHEN EXISTS (SELECT 1 FROM deposit_month_likes l
+			WHERE l.deposit_month_id = deposit_months.id AND l.user_id = @userID) THEN 1 ELSE 0 END) AS is_liked,
+		(CASE WHEN creator_id = @userID THEN 1 ELSE 0 END) AS is_creator`, sql.Named("userID", currentUserID)).
+		Order("month_number ASC, id ASC").
+		Limit(limit).Offset(int(offset)).Scan(&result).Error
+	return result, total, err
+}
+
+func (r *Repository) SamplePublishedDepositMonthIDs(ctx context.Context, limit int, previous []int) ([]int, error) {
+	query := r.db.WithContext(ctx).Table("deposit_months").Where("status = 'published'")
+	if len(previous) > 0 {
+		// Prefer new cards. Small collections can reuse cards from the previous batch.
+		query = query.Clauses(clause.OrderBy{Expression: clause.Expr{
+			SQL: "id IN (?) ASC, random()", Vars: []any{previous},
+			WithoutParentheses: true,
+		}})
+	} else {
+		query = query.Order("random()")
+	}
+	var ids []int
+	err := query.Limit(limit).Pluck("id", &ids).Error
+	return ids, err
 }
 
 func (r *Repository) GetFeedDepositMonthAPI(

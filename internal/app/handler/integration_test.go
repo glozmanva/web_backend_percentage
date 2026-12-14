@@ -153,15 +153,17 @@ func TestLab4Integration(t *testing.T) {
 		if response.StatusCode != http.StatusOK {
 			t.Fatalf("list request returned %d", response.StatusCode)
 		}
-		var months []map[string]any
-		if err := json.NewDecoder(response.Body).Decode(&months); err != nil {
+		var page struct {
+			Data []map[string]any `json:"data"`
+		}
+		if err := json.NewDecoder(response.Body).Decode(&page); err != nil {
 			t.Fatal(err)
 		}
-		if months == nil {
+		if page.Data == nil {
 			t.Fatal("list must be a JSON array, including when empty")
 		}
 		checks++
-		return months
+		return page.Data
 	}
 	login := func(email string) map[string]any {
 		t.Helper()

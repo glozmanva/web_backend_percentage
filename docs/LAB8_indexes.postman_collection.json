@@ -1,0 +1,81 @@
+{
+  "info": {
+    "name": "ЛР8 — индексы и пагинация",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:18088/api" }
+  ],
+  "item": [
+    {
+      "name": "Февраль — первая страница",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/deposit-months?min_days_count=29&max_days_count=29&page=1&limit=10"
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('200 OK', () => pm.response.to.have.status(200));",
+        "const page = pm.response.json();",
+        "pm.test('10 опубликованных карточек на 29 дней', () => {",
+        "  pm.expect(page.data).to.have.lengthOf(10);",
+        "  pm.expect(page.data.every(card => card.days_count === 29 && card.status === 'published')).to.equal(true);",
+        "});",
+        "pm.test('Сервер вернул номер, лимит и общее число карточек', () => {",
+        "  pm.expect(page.page).to.equal(1);",
+        "  pm.expect(page.limit).to.equal(10);",
+        "  pm.expect(page.total).to.be.above(20);",
+        "});",
+        "pm.collectionVariables.set('firstPageIds', JSON.stringify(page.data.map(card => card.id)));",
+        "pm.collectionVariables.set('filterTotal', page.total);"
+      ] } }]
+    },
+    {
+      "name": "Февраль — вторая страница",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/deposit-months?min_days_count=29&max_days_count=29&page=2&limit=10"
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('200 OK', () => pm.response.to.have.status(200));",
+        "const page = pm.response.json();",
+        "pm.test('Вторая страница из десяти карточек', () => {",
+        "  pm.expect(page.page).to.equal(2);",
+        "  pm.expect(page.limit).to.equal(10);",
+        "  pm.expect(page.data).to.have.lengthOf(10);",
+        "  pm.expect(page.data.every(card => card.days_count === 29)).to.equal(true);",
+        "});",
+        "pm.test('Страницы не пересекаются, total совпадает', () => {",
+        "  const previous = JSON.parse(pm.collectionVariables.get('firstPageIds'));",
+        "  pm.expect(page.data.some(card => previous.includes(card.id))).to.equal(false);",
+        "  pm.expect(page.total).to.equal(Number(pm.collectionVariables.get('filterTotal')));",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Страница за пределами выборки",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/deposit-months?min_days_count=29&max_days_count=29&page=2147483647&limit=10"
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('200 OK', () => pm.response.to.have.status(200));",
+        "const page = pm.response.json();",
+        "pm.test('Пустой массив data и тот же total', () => {",
+        "  pm.expect(page.data).to.eql([]);",
+        "  pm.expect(page.total).to.equal(Number(pm.collectionVariables.get('filterTotal')));",
+        "});"
+      ] } }]
+    },
+    {
+      "name": "Лимит за допустимой границей",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/deposit-months?limit=101"
+      },
+      "event": [{ "listen": "test", "script": { "exec": [
+        "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+        "pm.test('Сообщение объясняет границу limit', () => pm.expect(pm.response.json().error).to.include('limit'));"
+      ] } }]
+    }
+  ]
+}

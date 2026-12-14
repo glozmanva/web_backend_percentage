@@ -30,6 +30,13 @@ type DepositMonthWithLikesResponse struct {
 	IsCreator  int   `json:"is_creator" validate:"required" enums:"0,1" example:"1"`
 }
 
+type DepositMonthPageResponse struct {
+	Data  []DepositMonthWithLikesResponse `json:"data" validate:"required"`
+	Total int64                           `json:"total" validate:"required" example:"2638"`
+	Page  int                             `json:"page" validate:"required" example:"1"`
+	Limit int                             `json:"limit" validate:"required" example:"10"`
+}
+
 type PublishDepositMonthRequest struct {
 	Name        string `json:"name" binding:"required" example:"Январь"`
 	Description string `json:"description" binding:"required" example:"Расчёт за январь"`

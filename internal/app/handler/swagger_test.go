@@ -70,15 +70,15 @@ func TestSwaggerContractMatchesAPIRoutes(t *testing.T) {
 		t.Fatalf("Swagger operations do not match registered Gin routes: %v", routes)
 	}
 	feed := document.Paths.Paths["/deposit-months/feed"].Get
-	if len(feed.Parameters) != 3 {
-		t.Fatalf("expected two query parameters and an optional Authorization header: %v", feed.Parameters)
+	if len(feed.Parameters) != 4 {
+		t.Fatalf("expected three query parameters and an optional Authorization header: %v", feed.Parameters)
 	}
 	for _, parameter := range feed.Parameters {
 		if parameter.Name == "Authorization" && parameter.In == "header" && !parameter.Required {
 			continue
 		}
 		if parameter.Required || parameter.In != "query" ||
-			(parameter.Name != "id" && parameter.Name != "next") {
+			(parameter.Name != "id" && parameter.Name != "next" && parameter.Name != "feed_session") {
 			t.Fatalf("feed parameters must support requesting the first item without an id: %+v", parameter)
 		}
 	}
@@ -149,6 +149,9 @@ func TestSwaggerUIAndTryItOutEndpoints(t *testing.T) {
 		{http.MethodGet, "/api/deposit-months/feed?id=", 400, "некорректный id"},
 		{http.MethodGet, "/api/deposit-months/feed?id=0", 400, "некорректный id"},
 		{http.MethodGet, "/api/deposit-months/feed?id=1&next=invalid", 400, "next должен быть true или false"},
+		{http.MethodGet, "/api/deposit-months/feed?feed_session=invalid", 400, "некорректный feed_session"},
+		{http.MethodGet, "/api/deposit-months?page=0", 400, "page должен быть"},
+		{http.MethodGet, "/api/deposit-months?limit=101", 400, "limit должен быть"},
 		{http.MethodPost, "/api/users/authentication", 400, "некорректные данные входа"},
 		{http.MethodPost, "/api/users/deauthentication", 401, "недействительный токен"},
 		{http.MethodGet, "/api/deposit-months/draft", 401, "недействительный токен"},
@@ -192,7 +195,7 @@ func TestSwaggerReadyForFrontendGeneration(t *testing.T) {
 	// Response keys are always present, including zero counters and nullable draft fields.
 	for _, name := range []string{
 		"dto.ErrorResponse", "dto.DeauthenticationResponse", "dto.DepositMonthResponse",
-		"dto.DepositMonthWithLikesResponse", "dto.LikeResponse", "dto.DeleteDepositMonthResponse",
+		"dto.DepositMonthWithLikesResponse", "dto.DepositMonthPageResponse", "dto.LikeResponse", "dto.DeleteDepositMonthResponse",
 		"dto.UserResponse", "dto.TokenResponse",
 	} {
 		schema, ok := document.Definitions[name]

@@ -22,6 +22,27 @@ definitions:
     - id
     - status
     type: object
+  dto.DepositMonthPageResponse:
+    properties:
+      data:
+        items:
+          $ref: '#/definitions/dto.DepositMonthWithLikesResponse'
+        type: array
+      limit:
+        example: 10
+        type: integer
+      page:
+        example: 1
+        type: integer
+      total:
+        example: 2638
+        type: integer
+    required:
+    - data
+    - limit
+    - page
+    - total
+    type: object
   dto.DepositMonthResponse:
     properties:
       created_at:
@@ -355,6 +376,20 @@ paths:
         minimum: 28
         name: max_days_count
         type: integer
+      - default: 1
+        description: Номер страницы
+        in: query
+        maximum: 2147483647
+        minimum: 1
+        name: page
+        type: integer
+      - default: 10
+        description: Карточек на странице
+        in: query
+        maximum: 100
+        minimum: 1
+        name: limit
+        type: integer
       - description: Необязательный Bearer <access_token> для персональных полей
         in: header
         name: Authorization
@@ -363,13 +398,12 @@ paths:
       - application/json
       responses:
         "200":
-          description: Опубликованные записи; пустой список возвращается как []
+          description: 'Страница и общее число совпадений; пустая страница содержит
+            data: []'
           schema:
-            items:
-              $ref: '#/definitions/dto.DepositMonthWithLikesResponse'
-            type: array
+            $ref: '#/definitions/dto.DepositMonthPageResponse'
         "400":
-          description: Некорректные фильтры
+          description: Некорректные фильтры или параметры пагинации
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":
@@ -627,9 +661,10 @@ paths:
       - deposit-months
   /deposit-months/feed:
     get:
-      description: Без id возвращается первая опубликованная запись. С id и next=false
-        возвращается указанная запись, с next=true — следующая с переходом к первой
-        после последней.
+      description: С feed_session Redis хранит случайную последовательность до 100
+        карточек. Без id возвращается первая карточка сессии, с next=true — следующая,
+        с обновлением набора после последней. Прямой запрос по id возвращает указанную
+        карточку. Без feed_session применяется порядок по ID.
       operationId: getDepositMonthFeed
       parameters:
       - description: Положительный ID записи; без параметра — первая запись
@@ -643,6 +678,11 @@ paths:
         in: query
         name: next
         type: boolean
+      - description: UUID сессии ленты гостя или вошедшего пользователя
+        format: uuid
+        in: query
+        name: feed_session
+        type: string
       - description: Необязательный Bearer <access_token> для персональных полей
         in: header
         name: Authorization
@@ -664,6 +704,10 @@ paths:
             $ref: '#/definitions/dto.ErrorResponse'
         "500":
           description: Ошибка репозитория
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "503":
+          description: Не удалось получить сессионную ленту
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       summary: Запись ленты

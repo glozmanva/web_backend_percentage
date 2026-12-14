@@ -5,6 +5,7 @@ import (
 	"deposit_month/internal/app/auth"
 	"deposit_month/internal/app/repository"
 	"deposit_month/internal/app/role"
+	"deposit_month/internal/app/session"
 
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
@@ -14,6 +15,8 @@ import (
 type Handler struct {
 	Repository *repository.Repository
 	Auth       *auth.Service
+	Feed       *session.Redis
+	FeedDB     string
 }
 
 func NewHandler(

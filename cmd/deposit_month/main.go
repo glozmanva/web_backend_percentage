@@ -73,6 +73,8 @@ func main() {
 		logrus.Fatalf("error initializing authentication: %v", err)
 	}
 	hand := handler.NewHandler(rep, authService)
+	hand.Feed = sessions
+	hand.FeedDB = os.Getenv("DB_NAME")
 
 	application := pkg.NewApp(
 		conf,

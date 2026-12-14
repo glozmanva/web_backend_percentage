@@ -8,7 +8,11 @@ import (
 	"net/http"
 	"strconv"
 
+	"deposit_month/internal/app/ds"
+	"deposit_month/internal/app/session"
+
 	"github.com/gin-gonic/gin"
+	"github.com/google/uuid"
 	"gorm.io/gorm"
 )
 
@@ -74,8 +78,10 @@ func validateDepositMonthFile(
 // @Produce json
 // @Param min_days_count query int false "Минимальное число дней" minimum(28) maximum(31) default(28)
 // @Param max_days_count query int false "Максимальное число дней" minimum(28) maximum(31) default(31)
-// @Success 200 {array} dto.DepositMonthWithLikesResponse "Опубликованные записи; пустой список возвращается как []"
-// @Failure 400 {object} dto.ErrorResponse "Некорректные фильтры"
+// @Param page query int false "Номер страницы" minimum(1) maximum(2147483647) default(1)
+// @Param limit query int false "Карточек на странице" minimum(1) maximum(100) default(10)
+// @Success 200 {object} dto.DepositMonthPageResponse "Страница и общее число совпадений; пустая страница содержит data: []"
+// @Failure 400 {object} dto.ErrorResponse "Некорректные фильтры или параметры пагинации"
 // @Failure 500 {object} dto.ErrorResponse "Ошибка репозитория"
 // @Param Authorization header string false "Необязательный Bearer <access_token> для персональных полей"
 // @Router /deposit-months [get]
@@ -131,11 +137,25 @@ func (h *Handler) GetDepositMonthsAPI(
 		return
 	}
 
-	depositMonths, err :=
+	page, err := strconv.ParseInt(ctx.DefaultQuery("page", "1"), 10, 32)
+	if err != nil || page < 1 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "page должен быть целым числом от 1 до 2147483647"})
+		return
+	}
+	limit, err := strconv.Atoi(ctx.DefaultQuery("limit", "10"))
+	if err != nil || limit < 1 || limit > 100 {
+		ctx.JSON(http.StatusBadRequest, gin.H{"error": "limit должен быть целым числом от 1 до 100"})
+		return
+	}
+
+	depositMonths, total, err :=
 		h.Repository.GetPublishedDepositMonthsAPI(
+			ctx.Request.Context(),
 			minDaysCount,
 			maxDaysCount,
 			currentAPIUserID(ctx),
+			limit,
+			(page-1)*int64(limit),
 		)
 
 	if err != nil {
@@ -150,21 +170,23 @@ func (h *Handler) GetDepositMonthsAPI(
 
 	ctx.JSON(
 		http.StatusOK,
-		depositMonths,
+		gin.H{"data": depositMonths, "total": total, "page": page, "limit": limit},
 	)
 }
 
 // @Summary Запись ленты
 // @ID getDepositMonthFeed
-// @Description Без id возвращается первая опубликованная запись. С id и next=false возвращается указанная запись, с next=true — следующая с переходом к первой после последней.
+// @Description С feed_session Redis хранит случайную последовательность до 100 карточек. Без id возвращается первая карточка сессии, с next=true — следующая, с обновлением набора после последней. Прямой запрос по id возвращает указанную карточку. Без feed_session применяется порядок по ID.
 // @Tags deposit-months
 // @Produce json
 // @Param id query int false "Положительный ID записи; без параметра — первая запись" minimum(1) example(1)
 // @Param next query bool false "false — текущая запись; true — следующая" default(false)
+// @Param feed_session query string false "UUID сессии ленты гостя или вошедшего пользователя" format(uuid)
 // @Success 200 {object} dto.DepositMonthWithLikesResponse
 // @Failure 400 {object} dto.ErrorResponse "Некорректный id или next"
 // @Failure 404 {object} dto.ErrorResponse "Опубликованная запись не найдена"
 // @Failure 500 {object} dto.ErrorResponse "Ошибка репозитория"
+// @Failure 503 {object} dto.ErrorResponse "Не удалось получить сессионную ленту"
 // @Param Authorization header string false "Необязательный Bearer <access_token> для персональных полей"
 // @Router /deposit-months/feed [get]
 func (h *Handler) GetDepositMonthFeedAPI(
@@ -189,12 +211,28 @@ func (h *Handler) GetDepositMonthFeedAPI(
 		next = parsed
 	}
 
-	depositMonth, err :=
-		h.Repository.GetFeedDepositMonthAPI(
-			depositMonthID,
-			next,
-			currentAPIUserID(ctx),
-		)
+	userID := currentAPIUserID(ctx)
+	var depositMonth ds.DepositMonthSerializer
+	var err error
+	if rawSession, present := ctx.GetQuery("feed_session"); present {
+		sid, parseErr := uuid.Parse(rawSession)
+		if parseErr != nil || sid == uuid.Nil || rawSession != sid.String() {
+			ctx.JSON(http.StatusBadRequest, gin.H{"error": "некорректный feed_session"})
+			return
+		}
+		ctx.Header("Cache-Control", "no-store")
+		if depositMonthID == 0 || next {
+			depositMonth, err = h.sessionFeedCard(ctx, sid.String(), userID, depositMonthID)
+			if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+				ctx.JSON(http.StatusServiceUnavailable, gin.H{"error": "не удалось получить сессионную ленту"})
+				return
+			}
+		} else {
+			depositMonth, err = h.Repository.GetFeedDepositMonthAPI(depositMonthID, false, userID)
+		}
+	} else {
+		depositMonth, err = h.Repository.GetFeedDepositMonthAPI(depositMonthID, next, userID)
+	}
 
 	if errors.Is(
 		err,
@@ -223,6 +261,31 @@ func (h *Handler) GetDepositMonthFeedAPI(
 		http.StatusOK,
 		depositMonth,
 	)
+}
+
+func (h *Handler) sessionFeedCard(ctx *gin.Context, sid string, userID, afterID int) (ds.DepositMonthSerializer, error) {
+	if h.Feed == nil {
+		return ds.DepositMonthSerializer{}, errors.New("Redis feed is unavailable")
+	}
+	request := ctx.Request.Context()
+	for range session.FeedBatchSize + 1 {
+		id, err := h.Feed.FeedCard(request, h.FeedDB, sid, userID, afterID, func(previous []int) ([]int, error) {
+			return h.Repository.SamplePublishedDepositMonthIDs(request, session.FeedBatchSize, previous)
+		})
+		if err != nil {
+			return ds.DepositMonthSerializer{}, err
+		}
+		if id == 0 {
+			break
+		}
+		card, err := h.Repository.GetFeedDepositMonthAPI(id, false, userID)
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return card, err
+		}
+		// A card can be deleted after the session batch has been created.
+		afterID = id
+	}
+	return ds.DepositMonthSerializer{}, gorm.ErrRecordNotFound
 }
 
 // @Summary Черновик текущего пользователя
