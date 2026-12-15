@@ -108,13 +108,13 @@ func seedCards(db *gorm.DB) (int, error) {
 			if err := tx.Create(&cards).Error; err != nil {
 				return fmt.Errorf("insert batch at offset %d: %w", offset, err)
 			}
-			// Use the same ID in the description, API and Redis feed.
+			// Show the card ID next to the month name, with at least six digits.
 			ids := make([]int, 0, len(cards))
 			for _, card := range cards {
 				ids = append(ids, card.ID)
 			}
 			numbered := tx.Model(&ds.DepositMonth{}).Where("id IN ?", ids).
-				UpdateColumn("description", gorm.Expr("description || ? || id::text || '.'", " Номер карточки: "))
+				UpdateColumn("name", gorm.Expr("name || ' · ' || lpad(id::text, greatest(6, length(id::text)), '0')"))
 			if numbered.Error != nil {
 				return fmt.Errorf("number batch at offset %d: %w", offset, numbered.Error)
 			}
