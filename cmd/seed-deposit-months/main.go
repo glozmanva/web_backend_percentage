@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"log"
-	"math/rand/v2"
 	"os"
 	"time"
 
@@ -28,6 +27,21 @@ const (
 var monthNames = [...]string{
 	"Январь", "Февраль", "Март", "Апрель", "Май", "Июнь",
 	"Июль", "Август", "Сентябрь", "Октябрь", "Ноябрь", "Декабрь",
+}
+
+var descriptions = [...]string{
+	"Январь открывает первый квартал календарного года. Начисления процентов по вкладам за январь отражаются в первой ежемесячной сводке года.",
+	"Февраль — второй месяц первого квартала. Сведения о начисленных за февраль процентах сверяются с выписками по вкладам.",
+	"Март завершает первый квартал. Начисления по вкладам за март учитываются при подведении итогов квартала.",
+	"Апрель открывает второй квартал. Данные о начисленных за апрель процентах используются для подготовки сводки за начало квартала.",
+	"Май — второй месяц второго квартала. Начисленные за май проценты сопоставляются с выплатами, отражёнными в выписках по вкладам.",
+	"Июнь завершает второй квартал и первое полугодие. Данные о процентах по вкладам за июнь включаются в сводку за первое полугодие.",
+	"Июль открывает третий квартал и второе полугодие. Сведения за июль формируют первую ежемесячную сводку по вкладам за второе полугодие.",
+	"Август — второй месяц третьего квартала. Суммы начисленных процентов за август сверяются с данными по отдельным вкладам.",
+	"Сентябрь завершает третий квартал. Сведения о начислениях за сентябрь используются при проверке итоговой квартальной сводки.",
+	"Октябрь открывает четвёртый квартал. Начисления процентов по вкладам за октябрь включаются в первую ежемесячную сводку квартала.",
+	"Ноябрь — второй месяц четвёртого квартала. Данные о начислениях и выплатах за ноябрь сверяются при подготовке годовой сводки по вкладам.",
+	"Декабрь завершает четвёртый квартал и календарный год. Начисления процентов по вкладам за декабрь учитываются при подведении годовых итогов.",
 }
 
 func main() {
@@ -94,6 +108,19 @@ func seedCards(db *gorm.DB) (int, error) {
 			if err := tx.Create(&cards).Error; err != nil {
 				return fmt.Errorf("insert batch at offset %d: %w", offset, err)
 			}
+			// Use the same ID in the description, API and Redis feed.
+			ids := make([]int, 0, len(cards))
+			for _, card := range cards {
+				ids = append(ids, card.ID)
+			}
+			numbered := tx.Model(&ds.DepositMonth{}).Where("id IN ?", ids).
+				UpdateColumn("description", gorm.Expr("description || ? || id::text || '.'", " Номер карточки: "))
+			if numbered.Error != nil {
+				return fmt.Errorf("number batch at offset %d: %w", offset, numbered.Error)
+			}
+			if numbered.RowsAffected != int64(len(cards)) {
+				return fmt.Errorf("number batch at offset %d: updated %d of %d cards", offset, numbered.RowsAffected, len(cards))
+			}
 			inserted += len(cards)
 		}
 		return nil
@@ -102,18 +129,13 @@ func seedCards(db *gorm.DB) (int, error) {
 }
 
 func makeCard(ownerID int, now time.Time) ds.DepositMonth {
-	const firstYear = 2000
-	// Pick a month from completed calendar years, including leap years.
-	year := firstYear + rand.IntN(now.Year()-firstYear)
-	month := time.Month(1 + rand.IntN(12))
-	days := int16(time.Date(year, month+1, 0, 0, 0, 0, 0, time.UTC).Day())
+	date := time.Unix(faker.UnixTime(), 0).UTC()
+	month := date.Month()
+	days := int16(time.Date(date.Year(), month+1, 0, 0, 0, 0, 0, time.UTC).Day())
 	monthNumber := int16(month)
-	description := fmt.Sprintf(
-		"Тестовая карточка расчётного месяца. Календарных дней: %d. Код карточки: %s.",
-		days, faker.UUIDDigit(),
-	)
+	description := descriptions[month-1]
 	return ds.DepositMonth{
-		Name:        fmt.Sprintf("%s %d", monthNames[month-1], year),
+		Name:        monthNames[month-1],
 		Description: &description,
 		Status:      ds.DepositMonthStatusPublished,
 		MonthNumber: &monthNumber,
